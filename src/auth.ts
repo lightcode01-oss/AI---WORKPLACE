@@ -12,17 +12,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   session: {
-    strategy: "database",
+    strategy: "jwt",
   },
   callbacks: {
-    async session({ session, user }) {
-      // With database strategy, `user` is the DB user object
-      if (session.user && user) {
-        session.user.id = user.id;
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.email = user.email;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user && token.id) {
+        session.user.id = token.id as string;
 
         // Ensure role is CEO for any authenticated user
         await prisma.user.update({
-          where: { id: user.id },
+          where: { id: token.id as string },
           data: { role: "CEO" },
         }).catch(() => {}); // Silently fail if already set
       }
@@ -34,3 +40,4 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     error: "/login",
   },
 });
+
